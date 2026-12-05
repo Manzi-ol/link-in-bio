@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Manage links | Project #40</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+  <main class="shell">
+    <header>
+      <p class="eyebrow">Project #40</p>
+      <h1>Link manager</h1>
+      <p class="lead">Add links, hide them, and watch the clicks. <a href="/">View public page</a></p>
+    </header>
+
+    <form id="form" class="panel">
+      <div class="grid">
+        <label class="field"><span>Label</span><input id="label" required placeholder="GitHub" /></label>
+        <label class="field"><span>URL</span><input id="url" required placeholder="github.com/Manzi-ol" /></label>
+      </div>
+      <button class="primary" type="submit">Add link</button>
+    </form>
+
+    <section class="panel">
+      <h2>Links</h2>
+      <ul id="list" class="list"></ul>
+      <p id="empty" class="muted">No links yet.</p>
+    </section>
+
+    <p class="credit">Manzi's 100 Projects Roadmap</p>
+  </main>
+
+  <script>
+    const listEl = document.getElementById("list");
+    const emptyEl = document.getElementById("empty");
+    const form = document.getElementById("form");
+
+    function linkRow(link) {
+      const li = document.createElement("li");
+      if (!link.active) li.classList.add("inactive");
+
+      const info = document.createElement("div");
+      info.className = "info";
+      const label = document.createElement("strong");
+      label.textContent = link.label;
+      const meta = document.createElement("span");
+      meta.textContent = link.url + " - " + link.clicks + " click(s)";
+      info.append(label, meta);
+
+      const actions = document.createElement("div");
+      actions.className = "actions";
+
+      const toggle = document.createElement("button");
+      toggle.textContent = link.active ? "Hide" : "Show";
+      toggle.addEventListener("click", async () => {
+        await fetch("/api/links/" + link.id, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ active: !link.active })
+        });
+        load();
+      });
+
+      const remove = document.createElement("button");
+      remove.textContent = "Delete";
+      remove.className = "danger";
+      remove.addEventListener("click", async () => {
+        if (!confirm("Delete " + link.label + "?")) return;
+        await fetch("/api/links/" + link.id, { method: "DELETE" });
+        load();
+      });
+
+      actions.append(toggle, remove);
+      li.append(info, actions);
+      return li;
+    }
+
+    async function load() {
+      const response = await fetch("/api/links");
+      const links = await response.json();
+      listEl.replaceChildren(...links.map(linkRow));
+      emptyEl.hidden = links.length > 0;
+    }
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const response = await fetch("/api/links", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          label: document.getElementById("label").value,
+          url: document.getElementById("url").value
+        })
+      });
+      if (!response.ok) {
+        const data = await response.json();
+        return alert(data.error);
+      }
+      form.reset();
+      load();
+    });
+
+    load();
+  </script>
+</body>
+</html>
